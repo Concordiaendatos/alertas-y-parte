@@ -4,12 +4,13 @@ on:
   schedule:
     - cron: "*/15 * * * *"   # alertas del SMN cada 15 minutos
     - cron: "7 11 * * *"     # parte diario a las 8:07 de Argentina (11:07 UTC)
+    - cron: "7 13 * * *"     # Trámix 6: vencimientos de ATER a las 10:07 de Argentina
   workflow_dispatch:
     inputs:
       tarea:
         description: "Qué correr a mano"
         type: choice
-        options: [alertas, parte, chatid]
+        options: [alertas, parte, tramix, chatid]
         default: alertas
 
 permissions:
@@ -40,6 +41,8 @@ jobs:
             echo "tarea=${{ inputs.tarea }}" >> "$GITHUB_OUTPUT"
           elif [ "${{ github.event.schedule }}" = "7 11 * * *" ]; then
             echo "tarea=parte" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "7 13 * * *" ]; then
+            echo "tarea=tramix" >> "$GITHUB_OUTPUT"
           else
             echo "tarea=alertas" >> "$GITHUB_OUTPUT"
           fi
