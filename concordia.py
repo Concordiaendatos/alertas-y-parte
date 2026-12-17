@@ -19,6 +19,7 @@ import re
 import sys
 import unicodedata
 import urllib.parse
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
@@ -72,12 +73,16 @@ def telegram(metodo, **params):
     token = os.environ["TELEGRAM_TOKEN"]
     data = urllib.parse.urlencode(params).encode()
     req = urllib.request.Request(f"https://api.telegram.org/bot{token}/{metodo}", data=data)
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.loads(r.read())
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        detalle = json.loads(e.read() or b"{}").get("description", "")
+        raise SystemExit(f"Telegram rechazó '{metodo}': {e.code} {detalle}")
 
 
 def avisar_a_jorge(texto):
-    chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    chat = re.sub(r"[^0-9-]", "", os.environ.get("TELEGRAM_CHAT_ID", ""))
     if not chat:
         print("Falta TELEGRAM_CHAT_ID: no se envía nada.")
         return
