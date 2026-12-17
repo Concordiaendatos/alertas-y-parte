@@ -1,0 +1,211 @@
+{
+ "anio": 2026,
+ "venc": {
+  "Inmobiliario Urbano|Pago único anual (10% de descuento)|0 a 4": {
+   "impuesto": "Inmobiliario Urbano",
+   "concepto": "Pago único anual (10% de descuento)",
+   "grupo": "0 a 4",
+   "fecha": "2026-02-25"
+  },
+  "Inmobiliario Urbano|Pago único anual (10% de descuento)|5 a 9": {
+   "impuesto": "Inmobiliario Urbano",
+   "concepto": "Pago único anual (10% de descuento)",
+   "grupo": "5 a 9",
+   "fecha": "2026-02-26"
+  },
+  "Inmobiliario Urbano|Cuota 1 (Febrero)|0 a 4": {
+   "impuesto": "Inmobiliario Urbano",
+   "concepto": "Cuota 1 (Febrero)",
+   "grupo": "0 a 4",
+   "fecha": "2026-02-25"
+  },
+  "Inmobiliario Urbano|Cuota 1 (Febrero)|5 a 9": {
+   "impuesto": "Inmobiliario Urbano",
+   "concepto": "Cuota 1 (Febrero)",
+   "grupo": "5 a 9",
+   "fecha": "2026-02-26"
+  },
+  "Inmobiliario Urbano|Cuota 2 (Abril)|0 a 4": {
+   "impuesto": "Inmobiliario Urbano",
+   "concepto": "Cuota 2 (Abril)",
+   "grupo": "0 a 4",
+   "fecha": "2026-04-15"
+  },
+  "Inmobiliario Urbano|Cuota 2 (Abril)|5 a 9": {
+   "impuesto": "Inmobiliario Urbano",
+   "concepto": "Cuota 2 (Abril)",
+   "grupo": "5 a 9",
+   "fecha": "2026-04-16"
+  },
+  "Inmobiliario Urbano|Cuota 3 (Junio)|0 a 4": {
+   "impuesto": "Inmobiliario Urbano",
+   "concepto": "Cuota 3 (Junio)",
+   "grupo": "0 a 4",
+   "fecha": "2026-06-16"
+  },
+  "Inmobiliario Urbano|Cuota 3 (Junio)|5 a 9": {
+   "impuesto": "Inmobiliario Urbano",
+   "concepto": "Cuota 3 (Junio)",
+   "grupo": "5 a 9",
+   "fecha": "2026-06-17"
+  },
+  "Inmobiliario Urbano|Cuota 4 (Agosto)|0 a 4": {
+   "impuesto": "Inmobiliario Urbano",
+   "concepto": "Cuota 4 (Agosto)",
+   "grupo": "0 a 4",
+   "fecha": "2026-08-18"
+  },
+  "Inmobiliario Urbano|Cuota 4 (Agosto)|5 a 9": {
+   "impuesto": "Inmobiliario Urbano",
+   "concepto": "Cuota 4 (Agosto)",
+   "grupo": "5 a 9",
+   "fecha": "2026-08-19"
+  },
+  "Inmobiliario Urbano|Cuota 5 (Octubre)|0 a 4": {
+   "impuesto": "Inmobiliario Urbano",
+   "concepto": "Cuota 5 (Octubre)",
+   "grupo": "0 a 4",
+   "fecha": "2026-10-15"
+  },
+  "Inmobiliario Urbano|Cuota 5 (Octubre)|5 a 9": {
+   "impuesto": "Inmobiliario Urbano",
+   "concepto": "Cuota 5 (Octubre)",
+   "grupo": "5 a 9",
+   "fecha": "2026-10-16"
+  },
+  "Automotor|Pago anual (10% de descuento) o 1° cuota|0 a 4": {
+   "impuesto": "Automotor",
+   "concepto": "Pago anual (10% de descuento) o 1° cuota",
+   "grupo": "0 a 4",
+   "fecha": "2026-04-08"
+  },
+  "Automotor|Pago anual (10% de descuento) o 1° cuota|5 a 9": {
+   "impuesto": "Automotor",
+   "concepto": "Pago anual (10% de descuento) o 1° cuota",
+   "grupo": "5 a 9",
+   "fecha": "2026-04-09"
+  },
+  "Automotor|Cuota 1 (Abril)|0 a 4": {
+   "impuesto": "Automotor",
+   "concepto": "Cuota 1 (Abril)",
+   "grupo": "0 a 4",
+   "fecha": "2026-04-08"
+  },
+  "Automotor|Cuota 1 (Abril)|5 a 9": {
+   "impuesto": "Automotor",
+   "concepto": "Cuota 1 (Abril)",
+   "grupo": "5 a 9",
+   "fecha": "2026-04-09"
+  },
+  "Automotor|Cuota 2 (Mayo)|0 a 4": {
+   "impuesto": "Automotor",
+   "concepto": "Cuota 2 (Mayo)",
+   "grupo": "0 a 4",
+   "fecha": "2026-05-15"
+  },
+  "Automotor|Cuota 2 (Mayo)|5 a 9": {
+   "impuesto": "Automotor",
+   "concepto": "Cuota 2 (Mayo)",
+   "grupo": "5 a 9",
+   "fecha": "2026-05-18"
+  },
+  "Automotor|Cuota 3 (Julio)|0 a 4": {
+   "impuesto": "Automotor",
+   "concepto": "Cuota 3 (Julio)",
+   "grupo": "0 a 4",
+   "fecha": "2026-07-15"
+  },
+  "Automotor|Cuota 3 (Julio)|5 a 9": {
+   "impuesto": "Automotor",
+   "concepto": "Cuota 3 (Julio)",
+   "grupo": "5 a 9",
+   "fecha": "2026-07-16"
+  },
+  "Automotor|Cuota 4 (Septiembre)|0 a 4": {
+   "impuesto": "Automotor",
+   "concepto": "Cuota 4 (Septiembre)",
+   "grupo": "0 a 4",
+   "fecha": "2026-09-15"
+  },
+  "Automotor|Cuota 4 (Septiembre)|5 a 9": {
+   "impuesto": "Automotor",
+   "concepto": "Cuota 4 (Septiembre)",
+   "grupo": "5 a 9",
+   "fecha": "2026-09-16"
+  },
+  "Automotor|Cuota 5 (Noviembre)|0 a 4": {
+   "impuesto": "Automotor",
+   "concepto": "Cuota 5 (Noviembre)",
+   "grupo": "0 a 4",
+   "fecha": "2026-11-17"
+  },
+  "Automotor|Cuota 5 (Noviembre)|5 a 9": {
+   "impuesto": "Automotor",
+   "concepto": "Cuota 5 (Noviembre)",
+   "grupo": "5 a 9",
+   "fecha": "2026-11-18"
+  },
+  "Inmobiliario Rural|Pago único anual (10% de descuento)|0 a 4": {
+   "impuesto": "Inmobiliario Rural",
+   "concepto": "Pago único anual (10% de descuento)",
+   "grupo": "0 a 4",
+   "fecha": "2026-05-14"
+  },
+  "Inmobiliario Rural|Pago único anual (10% de descuento)|5 a 9": {
+   "impuesto": "Inmobiliario Rural",
+   "concepto": "Pago único anual (10% de descuento)",
+   "grupo": "5 a 9",
+   "fecha": "2026-05-15"
+  },
+  "Inmobiliario Rural|Cuota 1 (Mayo)|0 a 4": {
+   "impuesto": "Inmobiliario Rural",
+   "concepto": "Cuota 1 (Mayo)",
+   "grupo": "0 a 4",
+   "fecha": "2026-05-14"
+  },
+  "Inmobiliario Rural|Cuota 1 (Mayo)|5 a 9": {
+   "impuesto": "Inmobiliario Rural",
+   "concepto": "Cuota 1 (Mayo)",
+   "grupo": "5 a 9",
+   "fecha": "2026-05-15"
+  },
+  "Inmobiliario Rural|Cuota 2 (Julio)|0 a 4": {
+   "impuesto": "Inmobiliario Rural",
+   "concepto": "Cuota 2 (Julio)",
+   "grupo": "0 a 4",
+   "fecha": "2026-07-15"
+  },
+  "Inmobiliario Rural|Cuota 2 (Julio)|5 a 9": {
+   "impuesto": "Inmobiliario Rural",
+   "concepto": "Cuota 2 (Julio)",
+   "grupo": "5 a 9",
+   "fecha": "2026-07-16"
+  },
+  "Inmobiliario Rural|Cuota 3 (Octubre)|0 a 4": {
+   "impuesto": "Inmobiliario Rural",
+   "concepto": "Cuota 3 (Octubre)",
+   "grupo": "0 a 4",
+   "fecha": "2026-10-15"
+  },
+  "Inmobiliario Rural|Cuota 3 (Octubre)|5 a 9": {
+   "impuesto": "Inmobiliario Rural",
+   "concepto": "Cuota 3 (Octubre)",
+   "grupo": "5 a 9",
+   "fecha": "2026-10-16"
+  },
+  "Inmobiliario Rural|Cuota 4 (Diciembre)|0 a 4": {
+   "impuesto": "Inmobiliario Rural",
+   "concepto": "Cuota 4 (Diciembre)",
+   "grupo": "0 a 4",
+   "fecha": "2026-12-15"
+  },
+  "Inmobiliario Rural|Cuota 4 (Diciembre)|5 a 9": {
+   "impuesto": "Inmobiliario Rural",
+   "concepto": "Cuota 4 (Diciembre)",
+   "grupo": "5 a 9",
+   "fecha": "2026-12-16"
+  }
+ },
+ "avisados": [],
+ "error": false
+}
