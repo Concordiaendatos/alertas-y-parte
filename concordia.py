@@ -357,6 +357,157 @@ def armar_parte():
 
 
 # ---------- número de chat ----------
+# ---------------------------------------------------------------------------
+# Trámix 6: vencimientos de impuestos provinciales (ATER)
+# ---------------------------------------------------------------------------
+ATER_URL = "https://entrerios.gov.ar/vencimientos/"
+ATER_PANELES = {"panel-inmobiliario": "Inmobiliario Urbano", "panel-automotor": "Automotor",
+                "panel-rural": "Inmobiliario Rural"}
+AVISO_DIAS = 5   # cuántos días antes del vencimiento te llega el borrador
+
+
+def leer_ater(html):
+    """Devuelve (año, lista de vencimientos) leyendo la página de ATER."""
+    from html.parser import HTMLParser
+
+    class P(HTMLParser):
+        def __init__(s):
+            super().__init__(); s.pila = []; s.panel = None; s.prof_panel = None
+            s.items = []; s.cur = None; s.campo = None; s.chip = None
+        def handle_starttag(s, tag, attrs):
+            a = dict(attrs); cls = (a.get("class") or "").split()
+            s.pila.append(tag)
+            if a.get("id") in ATER_PANELES:
+                s.panel = ATER_PANELES[a["id"]]; s.prof_panel = len(s.pila)
+            if not s.panel:
+                return
+            if "due-card" in cls or "installment-item" in cls:
+                s.cur = {"impuesto": s.panel, "concepto": "", "mes": "", "fechas": []}; s.items.append(s.cur)
+            for k, campo in [("due-card-label", "concepto"), ("installment-name", "concepto"),
+                             ("installment-month", "mes")]:
+                if k in cls: s.campo = campo
+            if "due-row" in cls or "installment-date-chip" in cls:
+                s.chip = {"grupo": "", "dia": ""}
+                if s.cur is not None: s.cur["fechas"].append(s.chip)
+            if "due-digit-badge" in cls or (tag == "small" and s.chip is not None): s.campo = "grupo"
+            if "due-date-highlight" in cls: s.campo = "dia"
+            if "installment-date-chip" in cls: s.campo = "dia"
+        def handle_endtag(s, tag):
+            if s.pila: s.pila.pop()
+            if s.prof_panel and len(s.pila) < s.prof_panel:
+                s.panel = None; s.prof_panel = None
+            # en las cuotas, la fecha viene después del <small> con la terminación
+            s.campo = "dia" if (tag == "small" and s.chip is not None and not s.chip["dia"]) else None
+        def handle_data(s, d):
+            d = d.strip()
+            if not d or not s.campo: return
+            if s.campo in ("grupo", "dia"):
+                if s.chip is not None and not s.chip[s.campo]: s.chip[s.campo] = d
+            elif s.cur is not None and not s.cur[s.campo]:
+                s.cur[s.campo] = d
+
+    p = P(); p.feed(html)
+    m = re.search(r"calendario\s+(\d{4})", html, re.I)
+    anio = int(m.group(1)) if m else datetime.now(AR).year
+    venc = []
+    for it in p.items:
+        for f in it["fechas"]:
+            d = a_fecha(f["dia"], anio)
+            if not d: continue
+            grupo = re.sub(r"\s+al\s+", " a ", f["grupo"]).strip()
+            concepto = it["concepto"] + (f" ({it['mes']})" if it["mes"] else "")
+            venc.append({"impuesto": it["impuesto"], "concepto": concepto, "grupo": grupo,
+                         "fecha": d.isoformat()})
+    return anio, venc
+
+
+def a_fecha(texto, anio):
+    texto = texto.strip().lower()
+    m = re.match(r"(\d{1,2})/(\d{1,2})", texto)
+    if m:
+        dia, mes = int(m.group(1)), int(m.group(2))
+    else:
+        m = re.match(r"(\d{1,2}) de (\w+)", texto)
+        if not m or m.group(2) not in MESES: return None
+        dia, mes = int(m.group(1)), MESES.index(m.group(2)) + 1
+    try:
+        return datetime(anio, mes, dia).date()
+    except ValueError:
+        return None
+
+
+def clave(v):
+    return f"{v['impuesto']}|{v['concepto']}|{v['grupo']}"
+
+
+def revisar_vencimientos():
+    estado = leer("tramix.json", {"anio": None, "venc": {}, "avisados": [], "error": False})
+    try:
+        html = bajar(ATER_URL, timeout=40).decode("utf-8", "replace")
+        anio, venc = leer_ater(html)
+    except Exception as e:
+        if not estado.get("error"):
+            avisar_a_jorge(f"🟠 Trámix 6: no pude leer la página de vencimientos de ATER ({e}). Vuelvo a probar mañana.")
+            estado["error"] = True; guardar("tramix.json", estado)
+        print("Error leyendo ATER:", e); return
+    if not venc:
+        if not estado.get("error"):
+            avisar_a_jorge("🟠 Trámix 6: la página de vencimientos de ATER cambió de formato y no encuentro las fechas. Hay que revisar el programa.\n" + ATER_URL)
+            estado["error"] = True; guardar("tramix.json", estado)
+        print("Sin vencimientos leídos."); return
+    estado["error"] = False
+    actuales = {clave(v): v for v in venc}
+    previos = estado.get("venc", {})
+
+    if estado.get("anio") and anio != estado["anio"]:
+        lineas = [f"🟠 Trámix 6: ATER publicó el calendario {anio}.", ""]
+        for v in sorted(venc, key=lambda x: x["fecha"]):
+            d = datetime.fromisoformat(v["fecha"])
+            lineas.append(f"• {v['impuesto']} – {v['concepto']} – terminación {v['grupo']}: {d.day}/{d.month}")
+        lineas += ["", f"Fuente: ATER – {ATER_URL}", "¿Armamos una placa con el calendario?"]
+        avisar_a_jorge("\n".join(lineas)); estado["avisados"] = []
+    elif previos:
+        cambios = []
+        for k, v in actuales.items():
+            if k in previos and previos[k]["fecha"] != v["fecha"]:
+                a = datetime.fromisoformat(previos[k]["fecha"]); b = datetime.fromisoformat(v["fecha"])
+                cambios.append(f"• {v['impuesto']} – {v['concepto']} – terminación {v['grupo']}: "
+                               f"antes {a.day}/{a.month}, ahora {b.day}/{b.month}")
+        if cambios:
+            avisar_a_jorge("🟠 Trámix 6: ATER cambió fechas de vencimiento (posible prórroga).\n\n"
+                           + "\n".join(cambios) + f"\n\nFuente: ATER – {ATER_URL}\nConviene confirmar con la resolución oficial antes de publicar.")
+
+    hoy = datetime.now(AR).date()
+    if not estado.get("anio"):
+        futuras = sorted(datetime.fromisoformat(v["fecha"]).date() for v in venc
+                         if datetime.fromisoformat(v["fecha"]).date() >= hoy)
+        prox = f"el próximo es el {futuras[0].day}/{futuras[0].month}" if futuras else \
+            f"ya pasaron todos los de {anio}; aviso apenas ATER publique el calendario {anio + 1}"
+        avisar_a_jorge(f"🟠 Trámix 6 activo. Leí {len(venc)} fechas del calendario {anio} de ATER: {prox}. "
+                       f"Reviso todos los días a las 10:07 y te aviso {AVISO_DIAS} días antes de cada vencimiento, "
+                       "si hay prórrogas o si sale el calendario nuevo.")
+    proximos = {}
+    for v in venc:
+        d = datetime.fromisoformat(v["fecha"]).date()
+        if 0 <= (d - hoy).days <= AVISO_DIAS:
+            proximos.setdefault((v["impuesto"], v["concepto"]), []).append((d, v["grupo"]))
+    avisados = set(estado.get("avisados", []))
+    for (imp, concepto), fechas in proximos.items():
+        marca = f"{imp}|{concepto}|{min(f[0] for f in fechas).isoformat()}"
+        if marca in avisados: continue
+        lineas = [f"🟠 Borrador de Trámix 6 – revisalo antes de publicar", "",
+                  f"Vence {concepto.lower()} del {imp} de ATER:"]
+        for d, g in sorted(fechas):
+            lineas.append(f"• Terminación {g}: {DIAS[d.weekday()]} {d.day} de {MESES[d.month-1]}")
+        nota = "patente" if imp == "Automotor" else "partida inmobiliaria (dígito verificador)"
+        lineas += ["", f"La terminación es el último número de tu {nota}. Si cae en día inhábil, pasa al siguiente día hábil.",
+                   "", f"Fuente: ATER – {ATER_URL}"]
+        avisar_a_jorge("\n".join(lineas)); avisados.add(marca)
+    estado.update({"anio": anio, "venc": actuales, "avisados": sorted(avisados)})
+    guardar("tramix.json", estado)
+    print(f"ATER {anio}: {len(venc)} fechas leídas, {len(proximos)} vencimientos próximos.")
+
+
 def responder_chat_id():
     """Responde a cada persona que le escribió /id al bot con su número de chat.
     El número va solo por Telegram a esa persona; no se imprime en los registros públicos."""
@@ -380,6 +531,8 @@ if __name__ == "__main__":
         texto = armar_parte()
         avisar_a_jorge(texto)
         print("Parte enviado.")
+    elif tarea == "tramix":
+        revisar_vencimientos()
     elif tarea == "chatid":
         responder_chat_id()
     else:
