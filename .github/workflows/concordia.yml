@@ -2,7 +2,7 @@ name: Concordia en Datos - alertas y parte diario
 
 on:
   schedule:
-    - cron: "*/10 * * * *"   # alertas del SMN cada 10 minutos
+    - cron: "*/15 * * * *"   # alertas del SMN cada 15 minutos
     - cron: "7 11 * * *"     # parte diario a las 8:07 de Argentina (11:07 UTC)
   workflow_dispatch:
     inputs:
@@ -22,7 +22,7 @@ concurrency:
 jobs:
   correr:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
