@@ -36,11 +36,12 @@ UA = {"User-Agent": "ConcordiaEnDatos/1.0 (+https://github.com/concordiaendatos)
 DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
          "septiembre", "octubre", "noviembre", "diciembre"]
+# El pronóstico nunca afirma: todo va como "posible" y nunca se menciona granizo.
 CIELO = {0: "despejado", 1: "mayormente despejado", 2: "parcialmente nublado", 3: "nublado",
-         45: "niebla", 48: "niebla", 51: "llovizna", 53: "llovizna", 55: "llovizna",
-         61: "lluvia débil", 63: "lluvia", 65: "lluvia fuerte", 80: "chaparrones",
-         81: "chaparrones", 82: "chaparrones fuertes", 95: "tormentas", 96: "tormentas con granizo",
-         99: "tormentas con granizo"}
+         45: "posible niebla", 48: "posible niebla", 51: "posibles lloviznas", 53: "posibles lloviznas",
+         55: "posibles lloviznas", 61: "posibles lluvias débiles", 63: "posibles lluvias", 65: "posibles lluvias fuertes",
+         80: "posibles chaparrones", 81: "posibles chaparrones", 82: "posibles chaparrones fuertes",
+         95: "posibles tormentas", 96: "posibles tormentas", 99: "posibles tormentas"}
 COLOR = {"AMARILL": "🟡", "NARANJA": "🟠", "ROJ": "🔴"}
 
 
@@ -194,8 +195,8 @@ def pronostico():
     return [{k: d[k][i] for k in d} for i in range(2)]
 
 
-SIMBOLO = [("thunder", "tormentas"), ("heavyrain", "lluvia fuerte"), ("lightrain", "lluvia débil"),
-           ("rainshowers", "chaparrones"), ("rain", "lluvia"), ("fog", "niebla"), ("partlycloudy", "parcialmente nublado"),
+SIMBOLO = [("thunder", "posibles tormentas"), ("heavyrain", "posibles lluvias fuertes"), ("lightrain", "posibles lluvias débiles"),
+           ("rainshowers", "posibles chaparrones"), ("rain", "posibles lluvias"), ("fog", "posible niebla"), ("partlycloudy", "parcialmente nublado"),
            ("cloudy", "nublado"), ("fair", "mayormente despejado"), ("clearsky", "despejado")]
 
 
@@ -256,7 +257,7 @@ def frases(hoy):
     if hoy["temperature_2m_max"] >= 35:
         out.append("🥵 Día de calor: tomá agua y evitá el sol del mediodía.")
     if (hoy["precipitation_probability_max"] or 0) >= 60:
-        out.append("☔ Llevá paraguas.")
+        out.append("☔ Hay probabilidad de lluvia: conviene llevar paraguas.")
     if (hoy["uv_index_max"] or 0) >= 8:
         out.append("🧴 Índice UV muy alto: protector solar y sombra entre las 11 y las 16.")
     return out
@@ -273,13 +274,13 @@ def armar_parte():
             hoy, man = pronostico_met(); fuente_pron = "MET Norway"
         lineas += [
             f"Máxima {round(hoy['temperature_2m_max'])}° · mínima {round(hoy['temperature_2m_min'])}°",
-            f"Cielo: {hoy.get('cielo') or CIELO.get(hoy.get('weather_code'), 'variable')}",
-            f"Lluvia: {hoy['precipitation_probability_max']}% · ráfagas hasta {round(hoy['wind_gusts_10m_max'])} km/h",
+            f"Pronóstico: {hoy.get('cielo') or CIELO.get(hoy.get('weather_code'), 'variable')}",
+            f"Probabilidad de lluvia: {hoy['precipitation_probability_max']}% · ráfagas hasta {round(hoy['wind_gusts_10m_max'])} km/h",
             f"Índice UV: {round(hoy['uv_index_max'] or 0)}",
         ] + frases(hoy) + [
-            "", f"Mañana: {man.get('cielo') or CIELO.get(man.get('weather_code'), 'variable')}, "
+            "", f"Mañana (pronóstico): {man.get('cielo') or CIELO.get(man.get('weather_code'), 'variable')}, "
                 f"{round(man['temperature_2m_max'])}°/{round(man['temperature_2m_min'])}°, "
-                f"lluvia {man['precipitation_probability_max']}%",
+                f"probabilidad de lluvia {man['precipitation_probability_max']}%",
         ]
     except Exception as e:
         lineas.append(f"⚠️ No se pudo obtener el pronóstico ({e}).")
