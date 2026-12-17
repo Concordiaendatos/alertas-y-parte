@@ -30,6 +30,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Instalar lector de PDF
+        run: pip install --quiet pypdf
+
       - name: Elegir tarea
         id: t
         run: |
