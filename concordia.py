@@ -49,10 +49,17 @@ def sin_tildes(s):
     return "".join(c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn").upper()
 
 
-def bajar(url, timeout=30):
-    req = urllib.request.Request(url, headers=UA)
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read()
+def bajar(url, timeout=30, intentos=2):
+    import time
+    for n in range(intentos):
+        try:
+            req = urllib.request.Request(url, headers=UA)
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read()
+        except Exception:
+            if n == intentos - 1:
+                raise
+            time.sleep(8)
 
 
 def leer(nombre, defecto):
@@ -187,6 +194,41 @@ def pronostico():
     return [{k: d[k][i] for k in d} for i in range(2)]
 
 
+SIMBOLO = [("thunder", "tormentas"), ("heavyrain", "lluvia fuerte"), ("lightrain", "lluvia débil"),
+           ("rainshowers", "chaparrones"), ("rain", "lluvia"), ("fog", "niebla"), ("partlycloudy", "parcialmente nublado"),
+           ("cloudy", "nublado"), ("fair", "mayormente despejado"), ("clearsky", "despejado")]
+
+
+def pronostico_met():
+    """Respaldo: MET Norway (api.met.no), gratuito y con cobertura mundial."""
+    d = json.loads(bajar(f"https://api.met.no/weatherapi/locationforecast/2.0/complete?lat={LAT:.4f}&lon={LON:.4f}"))
+    dias = {}
+    for p in d["properties"]["timeseries"]:
+        t = datetime.fromisoformat(p["time"].replace("Z", "+00:00")).astimezone(AR)
+        x = dias.setdefault(t.date(), {"temps": [], "gust": [], "prob": [], "uv": [], "sym": []})
+        det = p["data"]["instant"]["details"]
+        x["temps"].append(det.get("air_temperature"))
+        if det.get("wind_speed_of_gust") is not None: x["gust"].append(det["wind_speed_of_gust"] * 3.6)
+        if det.get("ultraviolet_index_clear_sky") is not None: x["uv"].append(det["ultraviolet_index_clear_sky"])
+        for k in ("next_1_hours", "next_6_hours"):
+            blk = p["data"].get(k)
+            if blk:
+                pr = blk.get("details", {}).get("probability_of_precipitation")
+                if pr is not None: x["prob"].append(pr)
+                sc = blk.get("summary", {}).get("symbol_code", "")
+                if sc and 9 <= t.hour <= 18: x["sym"].append(sc)
+                break
+    out = []
+    for fecha in sorted(dias)[:2]:
+        x = dias[fecha]; temps = [v for v in x["temps"] if v is not None]
+        sym = max(set(x["sym"]), key=x["sym"].count) if x["sym"] else ""
+        cielo = next((txt for k, txt in SIMBOLO if k in sym), "variable")
+        out.append({"cielo": cielo, "temperature_2m_max": max(temps), "temperature_2m_min": min(temps),
+                    "precipitation_probability_max": round(max(x["prob"] or [0])),
+                    "wind_gusts_10m_max": max(x["gust"] or [0]), "uv_index_max": max(x["uv"] or [0])})
+    return out
+
+
 def numero(s):
     m = re.search(r"-?\d+(?:[.,]\d+)?", s or "")
     return float(m.group().replace(",", ".")) if m else None
@@ -194,7 +236,7 @@ def numero(s):
 
 def rio_concordia():
     """Lee la fila de CONCORDIA (río Uruguay) en la tabla de alturas de Prefectura."""
-    html = bajar(PREFECTURA).decode("utf-8", "ignore")
+    html = bajar(PREFECTURA, timeout=45).decode("utf-8", "ignore")
     for fila in re.findall(r"<tr[^>]*>(.*?)</tr>", html, flags=re.S | re.I):
         celdas = [re.sub(r"<[^>]+>|&nbsp;", " ", c).strip()
                   for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", fila, flags=re.S | re.I)]
@@ -223,15 +265,19 @@ def frases(hoy):
 def armar_parte():
     hoy_d = datetime.now(AR)
     lineas = [f"🌤 PARTE DIARIO · {fecha_larga(hoy_d).capitalize()}", "(Etapa 1: solo para vos, no se publica)", ""]
+    fuente_pron = "Open-Meteo"
     try:
-        hoy, man = pronostico()
+        try:
+            hoy, man = pronostico()
+        except Exception:
+            hoy, man = pronostico_met(); fuente_pron = "MET Norway"
         lineas += [
             f"Máxima {round(hoy['temperature_2m_max'])}° · mínima {round(hoy['temperature_2m_min'])}°",
-            f"Cielo: {CIELO.get(hoy['weather_code'], 'variable')}",
+            f"Cielo: {hoy.get('cielo') or CIELO.get(hoy.get('weather_code'), 'variable')}",
             f"Lluvia: {hoy['precipitation_probability_max']}% · ráfagas hasta {round(hoy['wind_gusts_10m_max'])} km/h",
             f"Índice UV: {round(hoy['uv_index_max'] or 0)}",
         ] + frases(hoy) + [
-            "", f"Mañana: {CIELO.get(man['weather_code'], 'variable')}, "
+            "", f"Mañana: {man.get('cielo') or CIELO.get(man.get('weather_code'), 'variable')}, "
                 f"{round(man['temperature_2m_max'])}°/{round(man['temperature_2m_min'])}°, "
                 f"lluvia {man['precipitation_probability_max']}%",
         ]
@@ -258,7 +304,7 @@ def armar_parte():
         lineas += [f"{v['color']} {v['titulo']} (hasta {hora(v['hasta'])})" for v in activas.values()]
     else:
         lineas.append("✅ Sin alertas del SMN para Concordia.")
-    lineas += ["", "Fuentes: pronóstico Open-Meteo (de prueba; el objetivo es usar el SMN) · alertas SMN · río Prefectura Naval"]
+    lineas += ["", f"Fuentes: pronóstico {fuente_pron} (de prueba; el objetivo es usar el SMN) · alertas SMN · río Prefectura Naval"]
     return "\n".join(lineas)
 
 
