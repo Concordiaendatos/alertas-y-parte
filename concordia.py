@@ -252,6 +252,44 @@ def rio_concordia():
     return None
 
 
+INA_PDF = "https://alerta.ina.gob.ar/ina/06-INFORMES/diario/pdf/reporte_diario_{}.pdf"
+
+
+def ina_altura(fecha):
+    """Altura de Concordia en el informe diario del INA de esa fecha (None si no hay informe)."""
+    import io
+    from pypdf import PdfReader
+    try:
+        pdf = bajar(INA_PDF.format(fecha.isoformat()), timeout=40, intentos=1)
+    except Exception:
+        return None
+    texto = " ".join((p.extract_text() or "") for p in PdfReader(io.BytesIO(pdf)).pages)
+    m = re.search(r"Concordia\s+Uruguay\s+(\d+[.,]\d+)", texto)
+    if not m:
+        return None
+    pers = re.search(r"Concordia\s+Uruguay\s+\d+[.,]\d+\D{0,6}11[.,]00\s+12[.,]50\s+([a-záéíóú/ ]+)", texto)
+    return {"altura": float(m.group(1).replace(",", ".")),
+            "perspectiva": re.sub(r"\s+", " ", pers.group(1)).strip() if pers else ""}
+
+
+def rio_ina():
+    hoy = datetime.now(AR).date()
+    for atras in range(0, 4):  # el informe del día puede no estar publicado todavía a las 8:07
+        f = hoy - timedelta(days=atras)
+        a = ina_altura(f)
+        if a:
+            prev = None
+            for extra in range(1, 4):
+                prev = ina_altura(f - timedelta(days=extra))
+                if prev:
+                    break
+            a["variacion"] = round(a["altura"] - prev["altura"], 2) if prev else None
+            a["fecha"] = f.strftime("%d/%m/%Y")
+            a["fuente"] = "INA"
+            return a
+    return None
+
+
 def frases(hoy):
     out = []
     if hoy["temperature_2m_max"] >= 35:
@@ -286,16 +324,25 @@ def armar_parte():
         lineas.append(f"⚠️ No se pudo obtener el pronóstico ({e}).")
     lineas.append("")
     try:
-        r = rio_concordia()
+        r = None
+        try:
+            r = rio_ina()
+        except Exception as e:
+            print("INA no disponible:", e)
+        if not r:
+            r = rio_concordia()
+            if r: r["fuente"] = "Prefectura Naval"
         if r and r["altura"] is not None:
             var = ""
             if r["variacion"] is not None:
                 var = f" · {'subió' if r['variacion'] > 0 else 'bajó'} {abs(round(r['variacion'] * 100))} cm"
             falta = ALERTA_RIO - r["altura"]
             lineas += [f"🌊 Río Uruguay en Concordia: {r['altura']:.2f} m{var}".replace(".", ","),
-                       f"Lectura: {r['fecha'] or 'sin fecha'} · a {falta:.2f} m de la alerta ({ALERTA_RIO:.2f} m)".replace(".", ",")]
+                       f"Lectura: {r['fecha'] or 'sin fecha'} · a {falta:.2f} m de la alerta ({ALERTA_RIO:.2f} m)".replace(".", ",")
+                       + (f" · perspectiva: {r['perspectiva']}" if r.get("perspectiva") else "")
+                       + f" · fuente: {r.get('fuente', '')}"]
         else:
-            lineas.append("🌊 Río: no encontré la fila de Concordia en la tabla de Prefectura.")
+            lineas.append("🌊 Río: no encontré la altura de Concordia ni en el INA ni en Prefectura.")
     except Exception as e:
         lineas.append(f"🌊 Río: no se pudo leer Prefectura ({e}).")
     activas = leer("activas.json", {})
@@ -305,7 +352,7 @@ def armar_parte():
         lineas += [f"{v['color']} {v['titulo']} (hasta {hora(v['hasta'])})" for v in activas.values()]
     else:
         lineas.append("✅ Sin alertas del SMN para Concordia.")
-    lineas += ["", f"Fuentes: pronóstico {fuente_pron} (de prueba; el objetivo es usar el SMN) · alertas SMN · río Prefectura Naval"]
+    lineas += ["", f"Fuentes: pronóstico {fuente_pron} (de prueba; el objetivo es usar el SMN) · alertas SMN · río INA / Prefectura Naval"]
     return "\n".join(lineas)
 
 
