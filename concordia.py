@@ -144,18 +144,34 @@ def leer_cap(xml_bytes, link):
 def revisar_alertas():
     vistas = set(leer("vistas.json", []))
     activas = leer("activas.json", {})
-    rss = ET.fromstring(bajar(FEED_SMN))
+    salud = leer("smn.json", {"fallos": 0, "avisado": False})
+    try:
+        rss = ET.fromstring(bajar(FEED_SMN))
+    except Exception as e:
+        # el SMN a veces devuelve una página de error: no cortamos, probamos en 15 minutos
+        salud["fallos"] = salud.get("fallos", 0) + 1
+        print(f"El SMN no respondió bien ({salud['fallos']} seguidas): {e}")
+        if salud["fallos"] >= 4 and not salud.get("avisado"):
+            avisar_a_jorge("⚠️ Caudal 7: hace una hora que no puedo leer las alertas del SMN (la página falla). "
+                           "Sigo probando cada 15 minutos y te aviso cuando vuelva.")
+            salud["avisado"] = True
+        guardar("smn.json", salud)
+        return
+    if salud.get("avisado"):
+        avisar_a_jorge("✅ Caudal 7: volví a leer las alertas del SMN con normalidad.")
+    if salud.get("fallos") or salud.get("avisado"):
+        guardar("smn.json", {"fallos": 0, "avisado": False})
     links = [i.findtext("link", "").strip() for i in rss.iter("item")]
     nuevas = 0
     for link in links:
         if not link or link in vistas:
             continue
-        vistas.add(link)
         try:
             a = leer_cap(bajar(link), link)
-        except Exception as e:  # un archivo roto no frena al resto
+        except Exception as e:  # un archivo roto no frena al resto; se reintenta en la próxima vuelta
             print("No se pudo leer", link, e)
             continue
+        vistas.add(link)
         if not a or not a["concordia"]:
             continue
         nuevas += 1
