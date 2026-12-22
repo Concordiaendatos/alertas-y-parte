@@ -121,6 +121,11 @@ def afecta_concordia(area_desc):
     return False
 
 
+def hora_utc(iso):
+    """Los avisos a corto plazo del SMN dicen "-03:00", pero la hora viene en UTC (verificado el 22/12/2026)."""
+    return datetime.fromisoformat(iso).replace(tzinfo=timezone.utc).astimezone(AR).isoformat() if iso else iso
+
+
 def leer_cap(xml_bytes, link):
     raiz = ET.fromstring(xml_bytes)
     g = lambda nodo, tag: (nodo.findtext(f"c:{tag}", default="", namespaces=CAP_NS) or "").strip()
@@ -132,10 +137,14 @@ def leer_cap(xml_bytes, link):
     t = sin_tildes(titulo)
     color = next((e for k, e in COLOR.items() if k in t), "⚠️")
     corto_plazo = "avisocortoplazo" in link or t.startswith("AVISO")
+    desde = g(info, "onset") or g(info, "effective") or g(raiz, "sent")
+    hasta = g(info, "expires")
+    if corto_plazo:  # las alertas comunes sí traen bien la hora local: esas no se tocan
+        desde, hasta = hora_utc(desde), hora_utc(hasta)
     return {
         "id": g(raiz, "identifier"), "tipo": g(raiz, "msgType"), "titulo": titulo,
-        "evento": g(info, "event"), "desde": g(info, "onset") or g(info, "effective") or g(raiz, "sent"),
-        "hasta": g(info, "expires"), "descripcion": g(info, "description"),
+        "evento": g(info, "event"), "desde": desde,
+        "hasta": hasta, "descripcion": g(info, "description"),
         "concordia": any(afecta_concordia(a) for a in areas), "color": color,
         "corto_plazo": corto_plazo, "link": link,
     }
