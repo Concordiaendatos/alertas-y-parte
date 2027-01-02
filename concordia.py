@@ -132,6 +132,17 @@ def dentro(poligono, lat=LAT, lon=LON):
     return adentro
 
 
+def contorno(poligono):
+    """Contorno del SMN para el mapa del video, solo si toca la zona de Entre Ríos."""
+    try:
+        q = [[round(float(v), 3) for v in par.split(",")[:2]] for par in poligono.split()]
+    except ValueError:
+        return None
+    la, lo = [v[0] for v in q], [v[1] for v in q]
+    toca = q and max(la) > -34.2 and min(la) < -30.0 and max(lo) > -60.9 and min(lo) < -57.7
+    return q if toca else None
+
+
 def hora_utc(iso):
     """Los avisos a corto plazo del SMN dicen "-03:00", pero la hora viene en UTC (verificado el 22/12/2026)."""
     return datetime.fromisoformat(iso).replace(tzinfo=timezone.utc).astimezone(AR).isoformat() if iso else iso
@@ -166,6 +177,8 @@ def leer_cap(xml_bytes, link):
         "id": g(raiz, "identifier"), "tipo": g(raiz, "msgType"), "titulo": titulo,
         "evento": g(info, "event"), "desde": desde,
         "hasta": hasta, "descripcion": g(info, "description"), "consejos": g(info, "instruction"), "severidad": g(info, "severity"),
+        "emitida": g(raiz, "sent"),
+        "poligonos": [q for q in (contorno(p.text or "") for p in info.findall("c:area/c:polygon", CAP_NS)) if q],
         "concordia": concordia, "color": color,
         "corto_plazo": corto_plazo, "link": link,
     }
@@ -198,6 +211,40 @@ def guardar_texto(textos, a):
         return
     textos.append({k: a[k] for k in ("titulo", "evento", "severidad", "desde", "hasta", "descripcion", "consejos",
                                      "corto_plazo", "concordia", "link")})
+
+
+def pedir_video(a, leidas):
+    """Anota la alerta para hacerle un video. Hace otro solo si sube de nivel o si cambia 3 horas o más el horario."""
+    v = leer("videos.json", {"cola": [], "hechos": [], "preguntas": [], "gasto": {}})
+    orden = {"Moderate": 1, "Severe": 2, "Extreme": 3}
+    h = lambda x: datetime.fromisoformat(x)
+    ahora = datetime.now(AR)
+    v["hechos"] = [x for x in v["hechos"] if h(x["hasta"]) > ahora]
+    for x in v["hechos"]:
+        cambio = max(abs((h(x[k]) - h(a[k])).total_seconds()) for k in ("desde", "hasta"))
+        if x["evento"] == a["evento"] and cambio < 3 * 3600 and orden.get(a["severidad"], 0) <= orden.get(x["severidad"], 0):
+            return
+    # el SMN reparte una misma alerta en varios archivos, uno por zona: se juntan todos los contornos
+    iguales = [b for b in leidas if all(b[k] == a[k] for k in ("titulo", "desde", "hasta"))]
+    zonas = [q for b in iguales for q in b["poligonos"]]
+    d = {k: a[k] for k in ("titulo", "evento", "severidad", "desde", "hasta", "emitida", "descripcion", "consejos")}
+    v["cola"].append({**d, "poligonos": [q for i, q in enumerate(zonas) if q not in zonas[:i]]})
+    v["hechos"].append({k: a[k] for k in ("evento", "severidad", "desde", "hasta")})
+    guardar("videos.json", v)
+
+
+def video_de_prueba():
+    """Pone en la cola un video marcado PRUEBA, con datos de ejemplo, para revisar la voz y el tiempo que tarda."""
+    v = leer("videos.json", {"cola": [], "hechos": [], "preguntas": [], "gasto": {}})
+    d = (datetime.now(AR) + timedelta(days=1)).replace(hour=15, minute=0, second=0, microsecond=0)
+    v["cola"].append({
+        "titulo": "PRUEBA", "prueba": True, "evento": "Tormentas", "severidad": "Moderate",
+        "emitida": datetime.now(AR).isoformat(), "desde": d.isoformat(), "hasta": (d + timedelta(hours=9)).isoformat(),
+        "descripcion": "Ocasional caída de granizo, ráfagas que pueden superar los 70 km/h. Se esperan valores de "
+                       "precipitación acumulada entre 30 y 60 mm, que pueden ser superados en forma puntual.",
+        "consejos": "Evitá salir. Retirá o asegurá objetos que puedan ser arrastrados por el viento.",
+        "poligonos": [[[-30.9, -58.6], [-30.9, -57.6], [-31.9, -57.6], [-31.9, -58.6]]]})
+    guardar("videos.json", v)
 
 
 def familia(link):
@@ -242,6 +289,7 @@ def revisar_alertas():
     ahora = datetime.now(AR)
     nuevas, vigentes = 0, {}
     textos = leer("textos.json", [])
+    comunes, para_video = [], []
     for link in pendientes:
         if link not in leidas:
             continue  # se reintenta en la próxima vuelta
@@ -255,6 +303,8 @@ def revisar_alertas():
         if not a:
             continue
         guardar_texto(textos, a)
+        if not a["corto_plazo"] and a["tipo"] != "Cancel":
+            comunes.append(a)
         if not a["concordia"]:
             continue
         # el SMN repite la misma alerta común en varios archivos y la reemite varias veces por día
@@ -271,10 +321,12 @@ def revisar_alertas():
             activas[clave].update(link=link, ausente=0)  # la misma alerta, emitida de nuevo: no se repite el aviso
             continue
         nuevas += 1
+        if not a["corto_plazo"]:
+            para_video.append(a)
         if a["corto_plazo"]:
             encabezado = f"{a['color']} AVISO A CORTO PLAZO · Concordia\n(Este tipo NO se publicaría solo: necesita tu aprobación)"
         else:
-            encabezado = f"{a['color']} ALERTA PARA CONCORDIA\n(Esta se publicaría sola como historia en la Etapa 2)"
+            encabezado = f"{a['color']} ALERTA PARA CONCORDIA\n(Si corresponde un video nuevo, te lo mando en unos minutos)"
         avisar_a_jorge(
             f"{encabezado}\n\n{a['titulo']}\n"
             f"Desde: {hora(a['desde'])}\nHasta: {hora(a['hasta'])}\n\n"
@@ -282,6 +334,8 @@ def revisar_alertas():
         )
         activas[clave] = {"titulo": a["titulo"], "hasta": a["hasta"], "color": a["color"], "comun": not a["corto_plazo"],
                           "link": link, "ausente": 0}
+    for a in para_video:
+        pedir_video(a, comunes)
     # Una alerta común se da por levantada solo si el SMN la reemplazó y Concordia falta en DOS lecturas
     # completas seguidas: a veces sube los archivos de a partes y con una sola lectura sería un falso aviso.
     if completo:
@@ -666,6 +720,8 @@ if __name__ == "__main__":
         print("Parte enviado.")
     elif tarea == "tramix":
         revisar_vencimientos()
+    elif tarea == "prueba_video":
+        video_de_prueba()
     elif tarea == "chatid":
         responder_chat_id()
     else:
