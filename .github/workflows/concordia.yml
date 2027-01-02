@@ -2,7 +2,7 @@ name: Concordia en Datos - alertas y parte diario
 
 on:
   schedule:
-    - cron: "*/15 * * * *"   # alertas del SMN cada 15 minutos
+    - cron: "11,26,41,56 * * * *"   # alertas del SMN cada 15 minutos (fuera de la hora en punto, la más cargada)
     - cron: "7 11 * * *"     # parte diario a las 8:07 de Argentina (11:07 UTC)
     - cron: "7 13 * * *"     # Trámix 6: vencimientos de ATER a las 10:07 de Argentina
   workflow_dispatch:
@@ -17,7 +17,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: concordia
+  group: concordia-${{ github.event.schedule || inputs.tarea }}   # que las alertas no tapen al parte
   cancel-in-progress: false
 
 jobs:
@@ -54,8 +54,9 @@ jobs:
         run: python concordia.py "${{ steps.t.outputs.tarea }}"
 
       - name: Guardar estado (alertas ya vistas)
+        if: always()
         run: |
           git config user.name "concordia-bot"
           git config user.email "concordiaendatos@users.noreply.github.com"
           git add estado || true
-          git diff --cached --quiet || (git commit -m "estado: $(date -u +%FT%TZ)" && git push)
+          git diff --cached --quiet || (git commit -m "estado: $(date -u +%FT%TZ)" && git pull --rebase --quiet && git push)
