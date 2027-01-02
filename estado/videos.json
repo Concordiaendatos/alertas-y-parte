@@ -1,41 +1,9 @@
 {
- "cola": [
-  {
-   "titulo": "PRUEBA",
-   "prueba": true,
-   "evento": "Tormentas",
-   "severidad": "Moderate",
-   "emitida": "2027-01-02T03:52:15.359992-03:00",
-   "desde": "2027-01-03T15:00:00-03:00",
-   "hasta": "2027-01-04T00:00:00-03:00",
-   "descripcion": "Ocasional caída de granizo, ráfagas que pueden superar los 70 km/h. Se esperan valores de precipitación acumulada entre 30 y 60 mm, que pueden ser superados en forma puntual.",
-   "consejos": "Evitá salir. Retirá o asegurá objetos que puedan ser arrastrados por el viento.",
-   "poligonos": [
-    [
-     [
-      -30.9,
-      -58.6
-     ],
-     [
-      -30.9,
-      -57.6
-     ],
-     [
-      -31.9,
-      -57.6
-     ],
-     [
-      -31.9,
-      -58.6
-     ]
-    ]
-   ]
-  }
- ],
+ "cola": [],
  "hechos": [],
  "preguntas": [],
  "gasto": {
   "mes": "2027-01",
-  "caracteres": 0
+  "caracteres": 373
  }
 }
