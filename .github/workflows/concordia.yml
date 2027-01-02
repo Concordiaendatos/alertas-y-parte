@@ -10,7 +10,7 @@ on:
       tarea:
         description: "Qué correr a mano"
         type: choice
-        options: [alertas, parte, tramix, chatid]
+        options: [alertas, parte, tramix, prueba_video, chatid]
         default: alertas
 
 permissions:
@@ -23,7 +23,7 @@ concurrency:
 jobs:
   correr:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
@@ -52,6 +52,35 @@ jobs:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python concordia.py "${{ steps.t.outputs.tarea }}"
+
+      - name: ¿Hay video para hacer?
+        id: v
+        run: |
+          python -c "import json,os; p='estado/videos.json'; print('hay='+('si' if os.path.exists(p) and json.load(open(p))['cola'] else 'no'))" >> "$GITHUB_OUTPUT"
+
+      # Se guarda antes del video: si algo falla, el aviso de la alerta no se repite
+      - name: Guardar antes del video
+        if: steps.v.outputs.hay == 'si'
+        run: |
+          git config user.name "concordia-bot"
+          git config user.email "concordiaendatos@users.noreply.github.com"
+          git add estado
+          git diff --cached --quiet || (git commit -m "estado: $(date -u +%FT%TZ)" && git pull --rebase --quiet && git push)
+
+      - name: Armar el video y mandarlo por Telegram
+        if: steps.v.outputs.hay == 'si'
+        timeout-minutes: 15
+        continue-on-error: true
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          mkdir -p ~/.fonts && cp video/letra/*.otf ~/.fonts/ && fc-cache -f
+          pip install --quiet playwright numpy soundfile
+          python -m playwright install --with-deps chromium-headless-shell
+          python video/hacer.py
 
       - name: Guardar estado (alertas ya vistas)
         if: always()
