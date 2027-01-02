@@ -10,7 +10,7 @@ on:
       tarea:
         description: "Qué correr a mano"
         type: choice
-        options: [alertas, parte, tramix, prueba_video, chatid]
+        options: [alertas, parte, tramix, prueba_video, prueba_rio, chatid]
         default: alertas
 
 permissions:
