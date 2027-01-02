@@ -651,8 +651,8 @@ def revisar_vencimientos():
         for v in sorted(venc, key=lambda x: x["fecha"]):
             d = datetime.fromisoformat(v["fecha"])
             lineas.append(f"• {v['impuesto']} – {v['concepto']} – terminación {v['grupo']}: {d.day}/{d.month}")
-        lineas += ["", f"Fuente: ATER – {ATER_URL}", "¿Armamos una placa con el calendario?"]
-        avisar_a_jorge("\n".join(lineas)); estado["avisados"] = []
+        lineas += ["", f"Fuente: ATER – {ATER_URL}", "Antes de cada vencimiento te mando la noticia con el guion."]
+        avisar_a_jorge("\n".join(lineas))
     elif previos:
         cambios = []
         for k, v in actuales.items():
@@ -673,36 +673,72 @@ def revisar_vencimientos():
         avisar_a_jorge(f"🟠 Trámix 6 activo. Leí {len(venc)} fechas del calendario {anio} de ATER: {prox}. "
                        f"Reviso todos los días a las 10:07 y te aviso {AVISO_DIAS} días antes de cada vencimiento, "
                        "si hay prórrogas o si sale el calendario nuevo.")
-    proximos = {}
-    for v in venc:
-        d = datetime.fromisoformat(v["fecha"]).date()
-        if 0 <= (d - hoy).days <= AVISO_DIAS:
-            proximos.setdefault((v["impuesto"], v["concepto"]), []).append((d, v["grupo"]))
-    avisados = set(estado.get("avisados", []))
-    for (imp, concepto), fechas in proximos.items():
-        marca = f"{imp}|{concepto}|{min(f[0] for f in fechas).isoformat()}"
-        if marca in avisados: continue
-        lineas = [f"🟠 Borrador de Trámix 6 – revisalo antes de publicar", "",
-                  f"Vence {concepto.lower()} del {imp} de ATER:"]
-        for d, g in sorted(fechas):
-            lineas.append(f"• Terminación {g}: {DIAS[d.weekday()]} {d.day} de {MESES[d.month-1]}")
-        nota = "patente" if imp == "Automotor" else "partida inmobiliaria (dígito verificador)"
-        lineas += ["", f"La terminación es el último número de tu {nota}. Si cae en día inhábil, pasa al siguiente día hábil.",
-                   "", f"Fuente: ATER – {ATER_URL}"]
-        avisar_a_jorge("\n".join(lineas)); avisados.add(marca)
-    estado.update({"anio": anio, "venc": actuales, "avisados": sorted(avisados)})
+    estado.update({"anio": anio, "venc": actuales})
     guardar("tramix.json", estado)
-    print(f"ATER {anio}: {len(venc)} fechas leídas, {len(proximos)} vencimientos próximos.")
+    print(f"ATER {anio}: {len(venc)} fechas leídas.")
 
 
-# ---------- río: noticia y guion para que Jorge autorice ----------
+# ---------- noticia y guion para que Jorge autorice (río y vencimientos) ----------
+# Hay un solo guion esperando respuesta por vez, así el SI nunca es confuso. El río tiene prioridad.
 VACIO_VIDEOS = {"cola": [], "hechos": [], "preguntas": [], "gasto": {}}
 
 
+AQUI = os.path.dirname(os.path.abspath(__file__))
+
+
 def guion_rio():
-    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "video"))
+    sys.path.insert(0, os.path.join(AQUI, "video"))
     import guion_rio as g
     return g
+
+
+def guion_tramite():
+    sys.path.insert(0, os.path.join(AQUI, "video"))
+    import guion_tramite as g
+    return g
+
+
+def esperando():
+    """El guion que todavía espera respuesta, o None si no hay o ya es viejo."""
+    p = leer("pendiente.json", {})
+    return p if p and datetime.now(AR).timestamp() - p["creada"] < 23 * 3600 else None
+
+
+def dejar_pendiente(P, clase, prueba, marca=""):
+    guardar("pendiente.json", {"clase": clase, "marca": marca, "plan": P, "prueba": prueba,
+                               "creada": int(datetime.now(AR).timestamp())})
+
+
+def proponer_vencimiento(hoy=None):
+    """Hasta 5 días antes de cada vencimiento de ATER o de la Municipalidad, manda la noticia con el guion. Uno por día."""
+    g = guion_tramite()
+    hoy = hoy or datetime.now(AR).date()
+    with open(os.path.join(AQUI, "vencimientos_municipales.json"), encoding="utf-8") as f:
+        muni = json.load(f)
+    est = leer("vencimientos.json", {"avisados": []})
+    ultima = max(v["primero"] for v in muni["inmobiliaria"])
+    if (datetime.fromisoformat(ultima).date() - hoy).days < 20 and est.get("falta") != ultima:
+        avisar_a_jorge("🟠 Trámix 6: se terminan las fechas municipales que tengo cargadas. Hay que pedirle a Claude que sume el calendario nuevo.")
+        est["falta"] = ultima; guardar("vencimientos.json", est)
+    v = g.proximo(g.juntar(leer("tramix.json", {}).get("venc", {}).values(), muni), hoy, est["avisados"], AVISO_DIAS)
+    if not v:
+        print("Vencimientos: ninguno en los próximos días."); return
+    if esperando():
+        print("Vencimientos: hay otro guion esperando respuesta, se prueba mañana."); return
+    P = g.armar(v, leer("videos.json", VACIO_VIDEOS).get("preguntas", []))
+    avisar_a_jorge(g.mensaje(P, ATER_URL if v["clase"] == "ater" else v.get("fuente", muni["fuente"])))
+    dejar_pendiente(P, "tramite", False, g.marca(v))
+    est["avisados"] = (est["avisados"] + [g.marca(v)])[-60:]
+    guardar("vencimientos.json", est)
+    print("Vencimientos: propuesta enviada,", g.marca(v))
+
+
+def prueba_vencimiento():
+    g = guion_tramite()
+    P = g.armar({"clase": "ater", "impuesto": "Automotor", "cuota": "cuota 2", "anual": False, "primero": "2026-05-15",
+                 "grupos": [("2026-05-15", "0 a 4"), ("2026-05-18", "5 a 9")]})
+    avisar_a_jorge(g.mensaje(P, ATER_URL, True))
+    dejar_pendiente(P, "tramite", True)
 
 
 def medir_rio():
@@ -721,9 +757,13 @@ def proponer_rio(r, caso, prueba=False):
     g = guion_rio()
     P = g.armar(r, caso, leer("videos.json", VACIO_VIDEOS).get("preguntas", []))
     avisar_a_jorge(g.mensaje(P, prueba))
-    est = leer("rio.json", {})
-    est["pendiente"] = {"plan": P, "prueba": prueba, "creada": int(datetime.now(AR).timestamp())}
-    guardar("rio.json", est)
+    otro = esperando()
+    if otro and otro.get("marca"):  # el río es más urgente: el vencimiento se vuelve a mandar otro día
+        v = leer("vencimientos.json", {"avisados": []})
+        v["avisados"] = [x for x in v["avisados"] if x != otro["marca"]]
+        guardar("vencimientos.json", v)
+        avisar_a_jorge("☝️ El guion del vencimiento queda para después: ahora contestá solo por el río.")
+    dejar_pendiente(P, "rio", prueba)
 
 
 def revisar_rio(r=None):
@@ -748,8 +788,7 @@ def revisar_rio(r=None):
 
 def atender_respuestas():
     """Lee el SI o el NO de Jorge. Solo cuenta su chat, y solo si hay un guion esperando."""
-    est = leer("rio.json", {})
-    pen = est.get("pendiente")
+    pen = leer("pendiente.json", {})
     if not pen:
         return
     chat = re.sub(r"[^0-9-]", "", os.environ.get("TELEGRAM_CHAT_ID", ""))
@@ -764,21 +803,22 @@ def atender_respuestas():
     if not dijo and datetime.now(AR).timestamp() - pen["creada"] > 24 * 3600:
         dijo = "VENCIDO"
     if dijo:
-        est.pop("pendiente"); guardar("rio.json", est)
+        guardar("pendiente.json", {})
+        rio = pen["clase"] == "rio"; que = "del río" if rio else "del vencimiento"
         if dijo == "SI":
             v = leer("videos.json", VACIO_VIDEOS)
-            v["cola"].append({"titulo": "Río Uruguay", "tipo": "rio", "plan": pen["plan"], "prueba": pen["prueba"]})
+            v["cola"].append({"titulo": "Río Uruguay" if rio else "Vencimiento", "tipo": pen["clase"], "plan": pen["plan"], "prueba": pen["prueba"]})
             guardar("videos.json", v)
-        avisar_a_jorge({"SI": "✅ Autorizado. Estoy armando el video del río: te llega en unos minutos.",
+        avisar_a_jorge({"SI": f"✅ Autorizado. Estoy armando el video {que}: te llega en unos minutos.",
                         "NO": "👌 Descartado. No se hace el video.",
-                        "VENCIDO": "⌛ Pasaron 24 horas: descarté el guion del río, porque la medición ya es vieja."}[dijo])
-        print("Respuesta sobre el río:", dijo)
+                        "VENCIDO": f"⌛ Pasaron 24 horas sin respuesta: descarté el guion {que}."}[dijo])
+        print("Respuesta sobre el guion:", dijo)
     if ultimo is not None:
         telegram("getUpdates", offset=ultimo + 1, timeout=0)
 
 
 def sin_frenar(f):
-    """El río nunca puede frenar las alertas ni el parte."""
+    """Lo demás nunca puede frenar las alertas ni el parte."""
     try:
         f()
     except (Exception, SystemExit) as e:
@@ -816,7 +856,10 @@ if __name__ == "__main__":
         print("Parte enviado.")
         sin_frenar(revisar_rio)
     elif tarea == "tramix":
-        revisar_vencimientos()
+        sin_frenar(revisar_vencimientos)
+        proponer_vencimiento()
+    elif tarea == "prueba_vencimiento":
+        prueba_vencimiento()
     elif tarea == "prueba_video":
         video_de_prueba()
     elif tarea == "prueba_rio":

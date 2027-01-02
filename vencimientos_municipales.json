@@ -1,0 +1,135 @@
+{
+ "nota": "Decreto municipal 1.173/2026, Boletín Oficial 3871 del 28/12/2026. El de enero de 2027 es el anticipo 12 de 2026 (decreto 1419/2025). Si hay prórroga, se corrige acá.",
+ "fuente": "https://www.concordia.gob.ar/noticias/boletin-oficial-n-3871-concordia-28-de-diciembre-de-2026",
+ "inmobiliaria": [
+  {
+   "primero": "2027-01-11",
+   "segundo": "2027-01-25",
+   "anticipo": 12,
+   "anio": 2026,
+   "fuente": "https://www.concordia.gob.ar/noticias/direcci%C3%B3n-de-rentas/agenda-de-principales-vencimientos-2026"
+  },
+  {
+   "primero": "2027-02-25",
+   "segundo": "2027-02-25",
+   "anticipo": 1,
+   "anio": 2027
+  },
+  {
+   "primero": "2027-03-10",
+   "segundo": "2027-03-29",
+   "anticipo": 2,
+   "anio": 2027
+  },
+  {
+   "primero": "2027-04-12",
+   "segundo": "2027-04-26",
+   "anticipo": 3,
+   "anio": 2027
+  },
+  {
+   "primero": "2027-05-10",
+   "segundo": "2027-05-26",
+   "anticipo": 4,
+   "anio": 2027
+  },
+  {
+   "primero": "2027-06-10",
+   "segundo": "2027-06-25",
+   "anticipo": 5,
+   "anio": 2027
+  },
+  {
+   "primero": "2027-07-12",
+   "segundo": "2027-07-26",
+   "anticipo": 6,
+   "anio": 2027
+  },
+  {
+   "primero": "2027-08-10",
+   "segundo": "2027-08-25",
+   "anticipo": 7,
+   "anio": 2027
+  },
+  {
+   "primero": "2027-09-10",
+   "segundo": "2027-09-27",
+   "anticipo": 8,
+   "anio": 2027
+  },
+  {
+   "primero": "2027-10-12",
+   "segundo": "2027-10-25",
+   "anticipo": 9,
+   "anio": 2027
+  },
+  {
+   "primero": "2027-11-10",
+   "segundo": "2027-11-25",
+   "anticipo": 10,
+   "anio": 2027
+  },
+  {
+   "primero": "2027-12-10",
+   "segundo": "2027-12-27",
+   "anticipo": 11,
+   "anio": 2027
+  },
+  {
+   "primero": "2028-01-11",
+   "segundo": "2028-01-25",
+   "anticipo": 12,
+   "anio": 2027
+  }
+ ],
+ "comercial": [
+  {
+   "fecha": "2027-02-18",
+   "mes": "enero"
+  },
+  {
+   "fecha": "2027-03-18",
+   "mes": "febrero"
+  },
+  {
+   "fecha": "2027-04-19",
+   "mes": "marzo"
+  },
+  {
+   "fecha": "2027-05-18",
+   "mes": "abril"
+  },
+  {
+   "fecha": "2027-06-18",
+   "mes": "mayo"
+  },
+  {
+   "fecha": "2027-07-19",
+   "mes": "junio"
+  },
+  {
+   "fecha": "2027-08-18",
+   "mes": "julio"
+  },
+  {
+   "fecha": "2027-09-20",
+   "mes": "agosto"
+  },
+  {
+   "fecha": "2027-10-18",
+   "mes": "septiembre"
+  },
+  {
+   "fecha": "2027-11-18",
+   "mes": "octubre"
+  },
+  {
+   "fecha": "2027-12-20",
+   "mes": "noviembre"
+  },
+  {
+   "fecha": "2028-01-18",
+   "mes": "diciembre"
+  }
+ ]
+}
