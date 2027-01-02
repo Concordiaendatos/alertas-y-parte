@@ -5,7 +5,7 @@ Etapa 1: todo se envía SOLO al Telegram de Jorge. Todavía no publica nada en
 Instagram ni en Facebook.
 
 Uso:
-    python concordia.py alertas   -> revisa el SMN (cada 10 minutos)
+    python concordia.py alertas   -> revisa el SMN (cada 15 minutos)
     python concordia.py parte     -> parte del tiempo y del río (8:07)
     python concordia.py chatid    -> responde a quien escribió /id al bot con su número de chat
 
@@ -43,6 +43,7 @@ CIELO = {0: "despejado", 1: "mayormente despejado", 2: "parcialmente nublado", 3
          80: "posibles chaparrones", 81: "posibles chaparrones", 82: "posibles chaparrones fuertes",
          95: "posibles tormentas", 96: "posibles tormentas", 99: "posibles tormentas"}
 COLOR = {"AMARILL": "🟡", "NARANJA": "🟠", "ROJ": "🔴"}
+NIVEL = {"Moderate": ("amarilla", "🟡"), "Severe": ("naranja", "🟠"), "Extreme": ("roja", "🔴")}
 
 
 # ---------- utilidades ----------
@@ -121,6 +122,16 @@ def afecta_concordia(area_desc):
     return False
 
 
+def dentro(poligono, lat=LAT, lon=LON):
+    """¿El punto cae dentro del polígono CAP ("lat,lon lat,lon ...")?"""
+    p = [tuple(map(float, par.split(",")[:2])) for par in poligono.split()]
+    adentro = False
+    for (la1, lo1), (la2, lo2) in zip(p, p[1:] + p[:1]):
+        if (lo1 > lon) != (lo2 > lon) and lat < (la2 - la1) * (lon - lo1) / (lo2 - lo1) + la1:
+            adentro = not adentro
+    return adentro
+
+
 def hora_utc(iso):
     """Los avisos a corto plazo del SMN dicen "-03:00", pero la hora viene en UTC (verificado el 22/12/2026)."""
     return datetime.fromisoformat(iso).replace(tzinfo=timezone.utc).astimezone(AR).isoformat() if iso else iso
@@ -132,11 +143,21 @@ def leer_cap(xml_bytes, link):
     info = raiz.find("c:info", CAP_NS)
     if info is None:
         return None
-    areas = [g(a, "areaDesc") for a in info.findall("c:area", CAP_NS)]
+    # las alertas comunes vienen sin nombre de zona: ahí se mira si Concordia cae dentro del mapa
+    concordia = False
+    for a in info.findall("c:area", CAP_NS):
+        nombre = g(a, "areaDesc")
+        if nombre:
+            concordia = concordia or afecta_concordia(nombre)
+        else:
+            concordia = concordia or any(dentro(p.text or "") for p in a.findall("c:polygon", CAP_NS))
     titulo = g(info, "headline") or g(info, "event")
     t = sin_tildes(titulo)
     color = next((e for k, e in COLOR.items() if k in t), "⚠️")
     corto_plazo = "avisocortoplazo" in link or t.startswith("AVISO")
+    nivel = NIVEL.get(g(info, "severity"))
+    if not corto_plazo and nivel:
+        titulo, color = f"Alerta {nivel[0]} por {g(info, 'event').lower()}", nivel[1]
     desde = g(info, "onset") or g(info, "effective") or g(raiz, "sent")
     hasta = g(info, "expires")
     if corto_plazo:  # las alertas comunes sí traen bien la hora local: esas no se tocan
@@ -144,10 +165,53 @@ def leer_cap(xml_bytes, link):
     return {
         "id": g(raiz, "identifier"), "tipo": g(raiz, "msgType"), "titulo": titulo,
         "evento": g(info, "event"), "desde": desde,
-        "hasta": hasta, "descripcion": g(info, "description"),
-        "concordia": any(afecta_concordia(a) for a in areas), "color": color,
+        "hasta": hasta, "descripcion": g(info, "description"), "consejos": g(info, "instruction"), "severidad": g(info, "severity"),
+        "concordia": concordia, "color": color,
         "corto_plazo": corto_plazo, "link": link,
     }
+
+
+def bajar_varias(links, segundos=240):
+    """Baja de a 8 a la vez y corta a los 4 minutos: lo leído se guarda y el resto queda para la próxima."""
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+    links = sorted(links, key=lambda l: "avisocortoplazo" not in l)  # primero lo más urgente
+    listas = {}
+    ex = ThreadPoolExecutor(8)
+    futuros = {ex.submit(bajar, l, 20): l for l in links}
+    try:
+        for f in as_completed(futuros, timeout=segundos):
+            try:
+                listas[futuros[f]] = f.result()
+            except Exception as e:
+                print("No se pudo bajar", futuros[f], e)
+    except TimeoutError:
+        print(f"Se acabó el tiempo: {len(listas)} de {len(links)} leídas")
+    ex.shutdown(wait=False, cancel_futures=True)
+    return listas
+
+
+def guardar_texto(textos, a):
+    """Guarda el texto oficial (sin repetir) para preparar el formato de los videos con casos reales."""
+    previo = next((t for t in textos if t["titulo"] == a["titulo"] and t["descripcion"] == a["descripcion"]), None)
+    if previo:
+        previo["concordia"] = previo["concordia"] or a["concordia"]
+        return
+    textos.append({k: a[k] for k in ("titulo", "evento", "severidad", "desde", "hasta", "descripcion", "consejos",
+                                     "corto_plazo", "concordia", "link")})
+
+
+def familia(link):
+    """('20261229214111', 'Viento_Patagonia') a partir del nombre del archivo del SMN."""
+    m = re.search(r"CAP_(\d+)_(.+?)_alertas", link)
+    return (m.group(1), m.group(2)) if m else ("", "")
+
+
+def reemplazada(link, links):
+    """¿El archivo ya no figura en la lista del SMN, o hay una emisión más nueva del mismo fenómeno y región?"""
+    if link not in links:
+        return True
+    emision, fam = familia(link)
+    return bool(fam) and any(f == fam and e > emision for e, f in map(familia, links))
 
 
 def revisar_alertas():
@@ -159,10 +223,11 @@ def revisar_alertas():
     except Exception as e:
         # el SMN a veces devuelve una página de error: no cortamos, probamos en 15 minutos
         salud["fallos"] = salud.get("fallos", 0) + 1
+        salud.setdefault("desde", datetime.now(AR).isoformat(timespec="minutes"))
         print(f"El SMN no respondió bien ({salud['fallos']} seguidas): {e}")
         if salud["fallos"] >= 4 and not salud.get("avisado"):
-            avisar_a_jorge("⚠️ Caudal 7: hace una hora que no puedo leer las alertas del SMN (la página falla). "
-                           "Sigo probando cada 15 minutos y te aviso cuando vuelva.")
+            avisar_a_jorge(f"⚠️ Caudal 7: no puedo leer las alertas del SMN desde el {hora(salud['desde'])}. "
+                           "Mientras tanto, miralas en smn.gob.ar. Sigo probando y te aviso cuando vuelva.")
             salud["avisado"] = True
         guardar("smn.json", salud)
         return
@@ -170,24 +235,42 @@ def revisar_alertas():
         avisar_a_jorge("✅ Caudal 7: volví a leer las alertas del SMN con normalidad.")
     if salud.get("fallos") or salud.get("avisado"):
         guardar("smn.json", {"fallos": 0, "avisado": False})
-    links = [i.findtext("link", "").strip() for i in rss.iter("item")]
-    nuevas = 0
-    for link in links:
-        if not link or link in vistas:
-            continue
+    links = list(dict.fromkeys(l for l in ((i.findtext("link") or "").strip() for i in rss.iter("item")) if l))
+    pendientes = [l for l in links if l not in vistas]
+    leidas = bajar_varias(pendientes)
+    completo = len(leidas) == len(pendientes)
+    ahora = datetime.now(AR)
+    nuevas, vigentes = 0, {}
+    textos = leer("textos.json", [])
+    for link in pendientes:
+        if link not in leidas:
+            continue  # se reintenta en la próxima vuelta
         try:
-            a = leer_cap(bajar(link), link)
-        except Exception as e:  # un archivo roto no frena al resto; se reintenta en la próxima vuelta
+            a = leer_cap(leidas[link], link)
+        except Exception as e:  # un archivo roto no frena al resto
             print("No se pudo leer", link, e)
+            completo = False
             continue
         vistas.add(link)
-        if not a or not a["concordia"]:
+        if not a:
+            continue
+        guardar_texto(textos, a)
+        if not a["concordia"]:
+            continue
+        # el SMN repite la misma alerta común en varios archivos y la reemite varias veces por día
+        clave = a["id"] if a["corto_plazo"] else f"{a['titulo']}|{a['hasta']}"
+        if a["tipo"] == "Cancel":
+            if activas.pop(clave, None) or a["corto_plazo"]:
+                avisar_a_jorge(f"✅ El SMN levantó: {a['titulo']} (Concordia).\nFuente: SMN")
+            continue
+        if a["hasta"] and datetime.fromisoformat(a["hasta"]) < ahora:
+            continue
+        if not a["corto_plazo"]:
+            vigentes[clave] = a["titulo"]
+        if clave in activas:
+            activas[clave].update(link=link, ausente=0)  # la misma alerta, emitida de nuevo: no se repite el aviso
             continue
         nuevas += 1
-        if a["tipo"] == "Cancel":
-            avisar_a_jorge(f"✅ El SMN levantó: {a['titulo']} (Concordia).\nFuente: SMN")
-            activas.pop(a["id"], None)
-            continue
         if a["corto_plazo"]:
             encabezado = f"{a['color']} AVISO A CORTO PLAZO · Concordia\n(Este tipo NO se publicaría solo: necesita tu aprobación)"
         else:
@@ -197,14 +280,32 @@ def revisar_alertas():
             f"Desde: {hora(a['desde'])}\nHasta: {hora(a['hasta'])}\n\n"
             f"Fuente: Servicio Meteorológico Nacional\n{a['link']}"
         )
-        activas[a["id"]] = {"titulo": a["titulo"], "hasta": a["hasta"], "color": a["color"]}
+        activas[clave] = {"titulo": a["titulo"], "hasta": a["hasta"], "color": a["color"], "comun": not a["corto_plazo"],
+                          "link": link, "ausente": 0}
+    # Una alerta común se da por levantada solo si el SMN la reemplazó y Concordia falta en DOS lecturas
+    # completas seguidas: a veces sube los archivos de a partes y con una sola lectura sería un falso aviso.
+    if completo:
+        for k, v in list(activas.items()):
+            if not v.get("comun") or k in vigentes or datetime.fromisoformat(v["hasta"]) < ahora:
+                continue
+            if not reemplazada(v.get("link", ""), links):
+                v["ausente"] = 0
+                continue
+            v["ausente"] = v.get("ausente", 0) + 1
+            if v["ausente"] >= 2:
+                activas.pop(k)
+                if v["titulo"] not in [x["titulo"] for x in activas.values()]:
+                    siguen = [f"{x['color']} {x['titulo']}" for x in activas.values()]
+                    avisar_a_jorge((f"🔄 El SMN cambió la situación: ya no figura {v['titulo']}, pero OJO, sigue vigente:\n" + "\n".join(siguen)
+                                    if siguen else f"✅ El SMN ya no incluye a Concordia en: {v['titulo']}.") + "\nFuente: SMN")
     # alertas que vencieron
-    ahora = datetime.now(AR)
     for k, v in list(activas.items()):
         if v.get("hasta") and datetime.fromisoformat(v["hasta"]) < ahora:
             avisar_a_jorge(f"✅ Terminó: {v['titulo']} (Concordia).\nFuente: SMN")
             activas.pop(k)
-    guardar("vistas.json", sorted(vistas)[-800:])
+    guardar("vistas.json", sorted(vistas & set(links)))
+    # las de Concordia se conservan más; del resto del país alcanza con los últimos ejemplos
+    guardar("textos.json", [t for t in textos if t["concordia"]][-100:] + [t for t in textos if not t["concordia"]][-60:])
     guardar("activas.json", activas)
     print(f"Revisadas {len(links)} entradas del SMN; {nuevas} para Concordia; activas: {len(activas)}")
 
@@ -360,10 +461,17 @@ def armar_parte():
         if r and r["altura"] is not None:
             var = ""
             if r["variacion"] is not None:
-                var = f" · {'subió' if r['variacion'] > 0 else 'bajó'} {abs(round(r['variacion'] * 100))} cm"
+                cm = round(r["variacion"] * 100)
+                var = f" · {'subió' if cm > 0 else 'bajó'} {abs(cm)} cm" if cm else " · sin cambios"
             falta = ALERTA_RIO - r["altura"]
+            if r["altura"] >= EVACUACION_RIO:
+                nivel = f"🔴 está en nivel de evacuación ({EVACUACION_RIO:.2f} m)"
+            elif falta <= 0:
+                nivel = f"🟠 está en nivel de alerta ({ALERTA_RIO:.2f} m)" + (f", {-falta:.2f} m por encima" if falta < 0 else "")
+            else:
+                nivel = f"a {falta:.2f} m de la alerta ({ALERTA_RIO:.2f} m)"
             lineas += [f"🌊 Río Uruguay en Concordia: {r['altura']:.2f} m{var}".replace(".", ","),
-                       f"Lectura: {r['fecha'] or 'sin fecha'} · a {falta:.2f} m de la alerta ({ALERTA_RIO:.2f} m)".replace(".", ",")
+                       f"Lectura: {r['fecha'] or 'sin fecha'} · {nivel}".replace(".", ",")
                        + (f" · perspectiva: {r['perspectiva']}" if r.get("perspectiva") else "")
                        + f" · fuente: {r.get('fuente', '')}"]
         else:
