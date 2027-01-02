@@ -14,8 +14,8 @@ def telegram(metodo,campos,archivo=None):
     except Exception as e: raise RuntimeError(f"Telegram no aceptó {metodo} ({type(e).__name__})") from None  # sin mostrar la clave en el registro
 def correr(*a): subprocess.run([sys.executable,*a],check=True)
 def un_video(a,E,cfg,ahora,guardar=lambda:None):
-    P=guion.armar(a,E["preguntas"],ahora)
-    if cfg.get("auspicio") and (P["nivel"]!="roja" or cfg.get("auspicio_en_roja")): P["auspicio"]=cfg["auspicio"]
+    rio=a.get("tipo")=="rio";P=a["plan"] if rio else guion.armar(a,E["preguntas"],ahora)
+    if cfg.get("auspicio") and not rio and (P["nivel"]!="roja" or cfg.get("auspicio_en_roja")): P["auspicio"]=cfg["auspicio"]
     if a.get("prueba"): P["prueba"]=True
     C=tempfile.mkdtemp();n=len(" ".join(P["frases"]));mes=ahora.strftime("%Y-%m");G=E["gasto"]
     if G.get("mes")!=mes: G.clear();G.update(mes=mes,caracteres=0)
@@ -27,9 +27,9 @@ def un_video(a,E,cfg,ahora,guardar=lambda:None):
         G["caracteres"]+=n;guardar();voz.grabar(P,C,cfg)
     except voz.SinVoz as e: falta=str(e);json.dump(guion.tiempos(P),open(f"{C}/datos.json","w"),ensure_ascii=False)
     json.dump(P,open(f"{C}/plan.json","w"),ensure_ascii=False)
-    correr(f"{AQ}/son.py",C);correr(f"{AQ}/video.py",C);v=f"{C}/alerta-{P['nivel']}.mp4"
+    correr(f"{AQ}/son.py",C);correr(f"{AQ}/video.py",C);v=f"{C}/{'rio' if rio else 'alerta'}-{P['nivel']}.mp4"
     subprocess.run(["ffmpeg","-y","-loglevel","error","-i",f"{C}/v.mp4","-i",f"{C}/mix.wav","-c:v","copy","-c:a","aac","-b:a","192k","-movflags","+faststart",v],check=True)
-    reel=P["nivel"]!="amarilla"
+    reel=P.get("reel",P["nivel"]!="amarilla")
     telegram("sendVideo",{"caption":("🧪 ES UNA PRUEBA: no lo publiques." if P.get("prueba") else "🎬 Video listo. Subilo como "+("REEL" if reel else "HISTORIA")+" en Instagram y Facebook.\nNo se publicó: queda en vos.")+(f"\n⚠️ Va SIN VOZ: {falta}." if falta else ""),"width":1080,"height":1920,"supports_streaming":"true"},("video",v))
     if reel: telegram("sendDocument",{"caption":"Portada del Reel"},("document",f"{C}/portada.jpg"));telegram("sendMessage",{"text":P["descripcion"]})
     if not P.get("prueba"): E["preguntas"]=(E["preguntas"]+[P["pregunta"]])[-30:]
@@ -47,7 +47,7 @@ def main(ahora=None):
             if a["intentos"]>2: raise RuntimeError("se cortó dos veces")
             un_video(a,E,cfg,ahora,guardar);E["cola"].remove(a)
         except guion.NoEntiendo as e:
-            E["cola"].remove(a);telegram("sendMessage",{"text":f"🎬 No armé el video de «{a['titulo']}»: {e}. La alerta sigue valiendo: mirala en el aviso anterior."})
+            E["cola"].remove(a);telegram("sendMessage",{"text":f"🎬 No armé el video de «{a['titulo']}»: {e}. Los datos siguen valiendo: miralos en el aviso anterior."})
         except Exception as e:
             print("Falló el video:",type(e).__name__,e)
             if ultimo: E["cola"].remove(a);guardar();telegram("sendMessage",{"text":f"🎬 No pude armar el video de «{a['titulo']}» después de 2 intentos. Hay que revisarlo."})
