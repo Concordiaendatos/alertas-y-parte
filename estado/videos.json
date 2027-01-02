@@ -1,77 +1,9 @@
 {
- "cola": [
-  {
-   "titulo": "Vencimiento",
-   "tipo": "tramite",
-   "plan": {
-    "tipo": "tramite",
-    "nivel": "provincia",
-    "reel": true,
-    "robot": "tramix",
-    "tema": "VENCIMIENTOS",
-    "fondo": "tramite",
-    "cartel": "IMPUESTO AUTOMOTOR",
-    "cartel_fecha": "ATER · cuota 2",
-    "fuente": "ATER",
-    "emitida": "calendario 2026",
-    "comparti": "COMPARTILO CON QUIEN TENGA QUE PAGAR",
-    "poligonos": [],
-    "pregunta": "¿Tenés auto?",
-    "frases": [
-     "¿Tenés auto?",
-     "Se viene el vencimiento de la cuota 2 del Impuesto Automotor.",
-     "Si tu patente termina de 0 a 4, vence el viernes 15 de mayo.",
-     "Y si termina de 5 a 9, el lunes 18 de mayo.",
-     "Podés pagar desde la aplicación Mi Entre Ríos.",
-     "Compartilo con quien tenga que pagar."
-    ],
-    "escenas": [
-     {
-      "t": "inicio",
-      "l": 0
-     },
-     {
-      "t": "vence",
-      "l": 2,
-      "cajas": [
-       {
-        "n": "PATENTE DE 0 A 4",
-        "f": "VIERNES 15/5"
-       },
-       {
-        "n": "PATENTE DE 5 A 9",
-        "f": "LUNES 18/5"
-       }
-      ],
-      "cartel": "15/5 Y 18/5"
-     },
-     {
-      "t": "consejos",
-      "l": 4,
-      "cajas": [
-       {
-        "c1": "PAGÁ DESDE",
-        "c2": "la app Mi Entre Ríos",
-        "dib": "celu",
-        "color": "oscuro"
-       }
-      ]
-     },
-     {
-      "t": "cierre",
-      "l": 5
-     }
-    ],
-    "cartel_prueba": "PRUEBA · FECHAS DE EJEMPLO",
-    "descripcion": "🗓️ Se viene el vencimiento de la cuota 2 del Impuesto Automotor. Si tu patente termina de 0 a 4, vence el viernes 15 de mayo. Y si termina de 5 a 9, el lunes 18 de mayo.\n\nPodés pagar desde la aplicación Mi Entre Ríos.\n\nFuente: ATER. Si la fecha cae en día inhábil, pasa al siguiente día hábil. Puede haber prórrogas: confirmá antes de pagar.\n\nVideo hecho con IA. #Concordia #EntreRíos #ATER"
-   },
-   "prueba": true
-  }
- ],
+ "cola": [],
  "hechos": [],
  "preguntas": [],
  "gasto": {
   "mes": "2027-01",
-  "caracteres": 703
+  "caracteres": 967
  }
 }
