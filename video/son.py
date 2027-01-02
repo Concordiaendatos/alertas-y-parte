@@ -24,6 +24,9 @@ for e in P['escenas'][1:]:
     if e['t']=='datos':
         for c in e['cajas']: put(a+.05 if c['w']!='ráfagas' else w(e['l'],'ráfagas')-.1,thud(),.45)
     if e['t']=='rio': put(a+.1,thud(),.45);put(I(3)-.05,pop_(480),.2)
+    if e['t']=='vence':
+        for k in range(len(e['cajas'])): put(a+.1 if k==0 else I(3)-.1,thud(),.45)
+    if e['t']=='cierre': put(a+.15,thud(),.4);put(a+.5,ding(1318),.12)
     if e['t']=='granizo':
         put(a+.1,thud(),.45)
         for k in range(26): put(a+.15+k*.075+.03*R.random(),tick(),.05+.08*R.random())
@@ -33,6 +36,7 @@ for e in P['escenas'][1:]:
 if P['fondo']=='lluvia':
     for k,e in enumerate(P['escenas']): put(.35 if k==0 else I(e['l'])+[1.2,.5,.6,.3,.2][(k-1)%5]+.05,trueno(),[.34,.22,.24,.28,.18][k%5])
     m+=ruido(len(m),60,650,1.6)*.075
+elif P['fondo']=='tramite': pass
 elif P['fondo']=='rio':
     t=np.arange(len(m))/SR;m+=ruido(len(m),120,900,1.8)*.07*(.65+.35*np.sin(t*1.1)*np.sin(t*.37+1))
 else:

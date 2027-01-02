@@ -14,7 +14,7 @@ def telegram(metodo,campos,archivo=None):
     except Exception as e: raise RuntimeError(f"Telegram no aceptó {metodo} ({type(e).__name__})") from None  # sin mostrar la clave en el registro
 def correr(*a): subprocess.run([sys.executable,*a],check=True)
 def un_video(a,E,cfg,ahora,guardar=lambda:None):
-    rio=a.get("tipo")=="rio";P=a["plan"] if rio else guion.armar(a,E["preguntas"],ahora)
+    rio=a.get("tipo")=="rio";P=a["plan"] if a.get("plan") else guion.armar(a,E["preguntas"],ahora)
     if cfg.get("auspicio") and not rio and (P["nivel"]!="roja" or cfg.get("auspicio_en_roja")): P["auspicio"]=cfg["auspicio"]
     if a.get("prueba"): P["prueba"]=True
     C=tempfile.mkdtemp();n=len(" ".join(P["frases"]));mes=ahora.strftime("%Y-%m");G=E["gasto"]
@@ -27,7 +27,7 @@ def un_video(a,E,cfg,ahora,guardar=lambda:None):
         G["caracteres"]+=n;guardar();voz.grabar(P,C,cfg)
     except voz.SinVoz as e: falta=str(e);json.dump(guion.tiempos(P),open(f"{C}/datos.json","w"),ensure_ascii=False)
     json.dump(P,open(f"{C}/plan.json","w"),ensure_ascii=False)
-    correr(f"{AQ}/son.py",C);correr(f"{AQ}/video.py",C);v=f"{C}/{'rio' if rio else 'alerta'}-{P['nivel']}.mp4"
+    correr(f"{AQ}/son.py",C);correr(f"{AQ}/video.py",C);v=f"{C}/{a.get('tipo','alerta')}-{P['nivel']}.mp4"
     subprocess.run(["ffmpeg","-y","-loglevel","error","-i",f"{C}/v.mp4","-i",f"{C}/mix.wav","-c:v","copy","-c:a","aac","-b:a","192k","-movflags","+faststart",v],check=True)
     reel=P.get("reel",P["nivel"]!="amarilla")
     telegram("sendVideo",{"caption":("🧪 ES UNA PRUEBA: no lo publiques." if P.get("prueba") else "🎬 Video listo. Subilo como "+("REEL" if reel else "HISTORIA")+" en Instagram y Facebook.\nNo se publicó: queda en vos.")+(f"\n⚠️ Va SIN VOZ: {falta}." if falta else ""),"width":1080,"height":1920,"supports_streaming":"true"},("video",v))
