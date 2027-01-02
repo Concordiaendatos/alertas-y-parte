@@ -1,0 +1,10 @@
+{
+ "voz": "Juanchi",
+ "voz_id": "",
+ "modelo": "eleven_v4",
+ "estabilidad": 0.25,
+ "similitud": 0.75,
+ "tope_caracteres_mes": 10000,
+ "auspicio": {"libre": true},
+ "auspicio_en_roja": false
+}
