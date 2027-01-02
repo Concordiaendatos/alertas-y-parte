@@ -695,6 +695,101 @@ def revisar_vencimientos():
     print(f"ATER {anio}: {len(venc)} fechas leídas, {len(proximos)} vencimientos próximos.")
 
 
+# ---------- río: noticia y guion para que Jorge autorice ----------
+VACIO_VIDEOS = {"cola": [], "hechos": [], "preguntas": [], "gasto": {}}
+
+
+def guion_rio():
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "video"))
+    import guion_rio as g
+    return g
+
+
+def medir_rio():
+    try:
+        r = rio_ina()
+    except Exception as e:
+        print("INA no disponible:", e); r = None
+    if not r:
+        r = rio_concordia()
+        if r: r["fuente"] = "Prefectura Naval"
+    return r if r and r["altura"] is not None else None
+
+
+def proponer_rio(r, caso, prueba=False):
+    """Le manda a Jorge la noticia con el guion. El video queda esperando su respuesta."""
+    g = guion_rio()
+    P = g.armar(r, caso, leer("videos.json", VACIO_VIDEOS).get("preguntas", []))
+    avisar_a_jorge(g.mensaje(P, prueba))
+    est = leer("rio.json", {})
+    est["pendiente"] = {"plan": P, "prueba": prueba, "creada": int(datetime.now(AR).timestamp())}
+    guardar("rio.json", est)
+
+
+def revisar_rio(r=None):
+    """Una vez por día, después del parte. Solo escribe si el río cambia de nivel (o 50 cm estando en alerta)."""
+    r = r or medir_rio()
+    if not r:
+        print("Río: sin medición, no se propone nada."); return
+    if r.get("fuente") == "INA" and (datetime.now(AR).date() - datetime.strptime(r["fecha"], "%d/%m/%Y").date()).days > 1:
+        print("Río: la medición es vieja, no se propone nada."); return
+    est = leer("rio.json", {})
+    if not 0 < r["altura"] < 19 or abs(r.get("variacion") or 0) > 3:
+        avisar_a_jorge(f"🌊 La medición del río parece un error ({r['altura']} m). No armé la noticia: conviene mirarla a mano."); return
+    caso, nivel = guion_rio().decidir(r["altura"], est.get("nivel", 0), est.get("avisada"))
+    if caso:
+        proponer_rio(r, caso)
+        est = leer("rio.json", {})
+        est["avisada"] = r["altura"]
+    est["nivel"] = nivel
+    guardar("rio.json", est)
+    print(f"Río: {r['altura']} m, nivel {nivel}, {'propuesta enviada' if caso else 'sin novedad'}.")
+
+
+def atender_respuestas():
+    """Lee el SI o el NO de Jorge. Solo cuenta su chat, y solo si hay un guion esperando."""
+    est = leer("rio.json", {})
+    pen = est.get("pendiente")
+    if not pen:
+        return
+    chat = re.sub(r"[^0-9-]", "", os.environ.get("TELEGRAM_CHAT_ID", ""))
+    dijo, ultimo = None, None
+    for u in telegram("getUpdates", timeout=0).get("result", []):
+        ultimo = u["update_id"]
+        m = u.get("message") or {}
+        if not chat or str((m.get("chat") or {}).get("id")) != chat or m.get("date", 0) < pen["creada"]:
+            continue
+        t = re.match(r"(SI|NO)\W*$", sin_tildes(m.get("text") or "").strip())
+        if t: dijo = t.group(1)
+    if not dijo and datetime.now(AR).timestamp() - pen["creada"] > 24 * 3600:
+        dijo = "VENCIDO"
+    if dijo:
+        est.pop("pendiente"); guardar("rio.json", est)
+        if dijo == "SI":
+            v = leer("videos.json", VACIO_VIDEOS)
+            v["cola"].append({"titulo": "Río Uruguay", "tipo": "rio", "plan": pen["plan"], "prueba": pen["prueba"]})
+            guardar("videos.json", v)
+        avisar_a_jorge({"SI": "✅ Autorizado. Estoy armando el video del río: te llega en unos minutos.",
+                        "NO": "👌 Descartado. No se hace el video.",
+                        "VENCIDO": "⌛ Pasaron 24 horas: descarté el guion del río, porque la medición ya es vieja."}[dijo])
+        print("Respuesta sobre el río:", dijo)
+    if ultimo is not None:
+        telegram("getUpdates", offset=ultimo + 1, timeout=0)
+
+
+def sin_frenar(f):
+    """El río nunca puede frenar las alertas ni el parte."""
+    try:
+        f()
+    except (Exception, SystemExit) as e:
+        print(f"Falló {f.__name__}: {type(e).__name__}")
+
+
+def prueba_rio():
+    proponer_rio({"altura": 11.04, "variacion": .18, "perspectiva": "", "fuente": "INA",
+                  "fecha": datetime.now(AR).strftime("%d/%m/%Y")}, "alerta", prueba=True)
+
+
 def responder_chat_id():
     """Responde a cada persona que le escribió /id al bot con su número de chat.
     El número va solo por Telegram a esa persona; no se imprime en los registros públicos."""
@@ -713,15 +808,19 @@ def responder_chat_id():
 if __name__ == "__main__":
     tarea = sys.argv[1] if len(sys.argv) > 1 else "alertas"
     if tarea == "alertas":
+        sin_frenar(atender_respuestas)
         revisar_alertas()
     elif tarea == "parte":
         texto = armar_parte()
         avisar_a_jorge(texto)
         print("Parte enviado.")
+        sin_frenar(revisar_rio)
     elif tarea == "tramix":
         revisar_vencimientos()
     elif tarea == "prueba_video":
         video_de_prueba()
+    elif tarea == "prueba_rio":
+        prueba_rio()
     elif tarea == "chatid":
         responder_chat_id()
     else:
